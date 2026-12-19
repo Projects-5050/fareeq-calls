@@ -104,6 +104,7 @@ $("soundBtn").addEventListener("click", () => {
   soundOn = true;
   $("soundBtn").textContent = "🔔 الصوت مفعّل";
   playChime();
+  updateAlarm();
 });
 
 function timeAgo(iso) {
@@ -133,6 +134,19 @@ function render() {
   });
   $("count").textContent = `${open.length} نداء مفتوح`;
   $("empty").classList.toggle("hidden", open.length > 0);
+  updateAlarm();
+}
+
+// يعيد التنبيه كل 10 ثوانٍ طالما هناك نداء مفتوح، ويتوقف عند معالجة الكل
+let alarmTimer = null;
+function updateAlarm() {
+  const hasOpen = calls.size > 0;
+  if (hasOpen && soundOn && !alarmTimer) {
+    alarmTimer = setInterval(playChime, 10_000);
+  } else if (!hasOpen && alarmTimer) {
+    clearInterval(alarmTimer);
+    alarmTimer = null;
+  }
 }
 
 async function markDone(id) {
