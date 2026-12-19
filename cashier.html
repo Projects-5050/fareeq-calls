@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>شاشة النداءات - جبلة حبشي</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+  :root {
+    --bg: #f5f5f7; --card: #fff; --text: #1d1d1f; --muted: #6e6e73;
+    --blue: #0a84ff; --red: #ff3b30; --green: #34c759; --line: rgba(0,0,0,0.08);
+    --font: -apple-system, "SF Pro Arabic", "Segoe UI", Tahoma, Arial, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font-family:var(--font); min-height:100dvh; }
+  header { display:flex; align-items:center; justify-content:space-between; padding:16px 20px; background:var(--card); border-bottom:1px solid var(--line); position:sticky; top:0; z-index:2; }
+  header h1 { font-size:20px; margin:0; font-weight:600; }
+  .count { font-size:14px; color:var(--muted); }
+  main { padding:20px; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(220px,1fr)); gap:14px; }
+  .call {
+    background:var(--card); border-radius:18px; padding:18px; border:1px solid var(--line);
+    animation: appear .35s ease;
+  }
+  .call.late { border-color: var(--red); box-shadow: 0 0 0 3px rgba(255,59,48,.15); }
+  .call .table { font-size:34px; font-weight:700; margin:0; }
+  .call .reason { font-size:16px; margin:4px 0 2px; font-weight:500; }
+  .call .time { font-size:14px; color:var(--muted); }
+  .call .late-tag { color:var(--red); font-weight:600; font-size:14px; }
+  .done {
+    margin-top:14px; width:100%; appearance:none; border:0; border-radius:12px; padding:14px;
+    background:var(--blue); color:#fff; font:inherit; font-size:16px; font-weight:600; cursor:pointer;
+  }
+  .empty { text-align:center; color:var(--muted); padding:60px 0; font-size:18px; }
+  .login { max-width:360px; margin:80px auto; background:var(--card); padding:24px; border-radius:18px; }
+  .login input { width:100%; padding:14px; margin:6px 0; border:1px solid var(--line); border-radius:12px; font:inherit; font-size:16px; }
+  .login button { width:100%; padding:14px; border:0; border-radius:12px; background:var(--blue); color:#fff; font:inherit; font-size:16px; font-weight:600; margin-top:8px; cursor:pointer; }
+  .msg { color:var(--red); font-size:14px; min-height:20px; }
+  .hidden { display:none !important; }
+  .sound-btn { background:none; border:1px solid var(--line); border-radius:10px; padding:8px 12px; font:inherit; font-size:14px; cursor:pointer; color:var(--text); }
+  @keyframes appear { from { opacity:0; transform:translateY(-6px); } to { opacity:1; transform:none; } }
+  @media (prefers-reduced-motion: reduce) { .call { animation:none; } }
+</style>
+</head>
+<body>
+
+<section class="login" id="loginBox">
+  <h2 style="margin:0 0 12px;font-size:20px;">دخول الموظف</h2>
+  <input id="email" type="email" placeholder="البريد الإلكتروني" autocomplete="username">
+  <input id="password" type="password" placeholder="كلمة المرور" autocomplete="current-password">
+  <button id="loginBtn">دخول</button>
+  <p class="msg" id="loginMsg"></p>
+</section>
+
+<div id="app" class="hidden">
+  <header>
+    <h1>النداءات · جبلة حبشي</h1>
+    <div style="display:flex;gap:10px;align-items:center;">
+      <span class="count" id="count">0</span>
+      <button class="sound-btn" id="soundBtn">🔔 تفعيل الصوت</button>
+    </div>
+  </header>
+  <main>
+    <div class="grid" id="grid"></div>
+    <p class="empty hidden" id="empty">لا توجد نداءات حالياً</p>
+  </main>
+</div>
+
+<script>
+const SUPABASE_URL = "https://dbaddkvgxktxryrnelpl.supabase.co";
+const SUPABASE_KEY = "sb_publishable_SQStCSbMDGQfSYtnEAQLRg_kX7ZXW7-";
+const BRANCH = "jebla-hebshi";
+const LATE_MS = 120_000;
+
+const sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+const $ = (id) => document.getElementById(id);
+const REASON = { waiter: "يطلب الويتر", bill: "يطلب الحساب", question: "استفسار", water: "يطلب ماء" };
+let calls = new Map();
+let audioCtx = null;
+let soundOn = false;
+
+function playChime() {
+  if (!soundOn) return;
+  try {
+    audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+    const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+    o.type = "sine"; o.frequency.value = 880; g.gain.value = 0.25;
+    o.connect(g); g.connect(audioCtx.destination);
+    o.start(); g.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.6);
+    o.stop(audioCtx.currentTime + 0.6);
+  } catch (_) {}
+}
+
+$("soundBtn").addEventListener("click", () => {
+  soundOn = true;
+  $("soundBtn").textContent = "🔔 الصوت مفعّل";
+  playChime();
+});
+
+function timeAgo(iso) {
+  const s = Math.max(0, Math.floor((Date.now() - new Date(iso).getTime()) / 1000));
+  if (s < 60) return `منذ ${s} ثانية`;
+  return `منذ ${Math.floor(s / 60)} دقيقة`;
+}
+
+function render() {
+  const grid = $("grid");
+  grid.innerHTML = "";
+  const open = [...calls.values()].filter(c => c.status === "open")
+    .sort((a, b) => new Date(a.created_at) - new Date(b.created_at));
+  open.forEach(c => {
+    const late = Date.now() - new Date(c.created_at).getTime() > LATE_MS;
+    const card = document.createElement("div");
+    card.className = "call" + (late ? " late" : "");
+    const t = document.createElement("p"); t.className = "table"; t.textContent = `طاولة ${c.table_no}`;
+    const r = document.createElement("p"); r.className = "reason"; r.textContent = REASON[c.reason] || c.reason;
+    const tm = document.createElement("p"); tm.className = "time"; tm.textContent = timeAgo(c.created_at);
+    card.append(t, r, tm);
+    if (late) { const l = document.createElement("p"); l.className = "late-tag"; l.textContent = "تأخر الرد"; card.append(l); }
+    const btn = document.createElement("button"); btn.className = "done"; btn.textContent = "تمت المعالجة";
+    btn.addEventListener("click", () => markDone(c.id));
+    card.append(btn);
+    grid.append(card);
+  });
+  $("count").textContent = `${open.length} نداء مفتوح`;
+  $("empty").classList.toggle("hidden", open.length > 0);
+}
+
+async function markDone(id) {
+  const { error } = await sb.from("service_calls")
+    .update({ status: "handled", handled_at: new Date().toISOString() }).eq("id", id);
+  if (error) { alert("تعذر التحديث، حاول مرة أخرى"); return; }
+  calls.delete(id); render();
+}
+
+async function loadOpen() {
+  const { data, error } = await sb.from("service_calls").select("*")
+    .eq("branch_code", BRANCH).eq("status", "open").order("created_at");
+  if (error) { alert("تعذر تحميل النداءات"); return; }
+  calls = new Map(data.map(c => [c.id, c]));
+  render();
+}
+
+function subscribe() {
+  sb.channel("calls-" + BRANCH)
+    .on("postgres_changes", { event: "INSERT", schema: "public", table: "service_calls", filter: `branch_code=eq.${BRANCH}` },
+      (p) => { calls.set(p.new.id, p.new); render(); playChime(); })
+    .on("postgres_changes", { event: "UPDATE", schema: "public", table: "service_calls", filter: `branch_code=eq.${BRANCH}` },
+      (p) => { if (p.new.status !== "open") calls.delete(p.new.id); else calls.set(p.new.id, p.new); render(); })
+    .subscribe();
+}
+
+setInterval(() => { if (calls.size) render(); }, 15_000);
+
+async function startApp() {
+  $("loginBox").classList.add("hidden");
+  $("app").classList.remove("hidden");
+  await loadOpen();
+  subscribe();
+}
+
+$("loginBtn").addEventListener("click", async () => {
+  $("loginMsg").textContent = "";
+  const { error } = await sb.auth.signInWithPassword({ email: $("email").value.trim(), password: $("password").value });
+  if (error) { $("loginMsg").textContent = "بيانات الدخول غير صحيحة"; return; }
+  startApp();
+});
+
+sb.auth.getSession().then(({ data }) => { if (data.session) startApp(); });
+</script>
+</body>
+</html>

@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>نادِ الويتر</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+  :root {
+    --bg: #f5f5f7;
+    --card: #ffffff;
+    --text: #1d1d1f;
+    --muted: #6e6e73;
+    --blue: #0a84ff;
+    --line: rgba(0,0,0,0.08);
+    --radius: 18px;
+    --font: -apple-system, "SF Pro Arabic", "Segoe UI", Tahoma, Arial, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; min-height: 100dvh; background: var(--bg); color: var(--text);
+    font-family: var(--font); display: flex; align-items: center; justify-content: center;
+    padding: 24px 16px;
+  }
+  .wrap { width: 100%; max-width: 420px; text-align: center; }
+  .brand { font-size: 13px; color: var(--muted); margin-bottom: 8px; }
+  h1 { font-size: 28px; font-weight: 600; margin: 0 0 4px; }
+  .table-label { font-size: 17px; color: var(--muted); margin: 0 0 28px; }
+  .card {
+    background: var(--card); border-radius: var(--radius); padding: 20px;
+    box-shadow: 0 1px 2px rgba(0,0,0,0.04);
+  }
+  .reasons { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .reason {
+    appearance: none; border: 0; border-radius: 14px; background: #f2f2f4;
+    padding: 18px 10px; font: inherit; font-size: 16px; font-weight: 500;
+    color: var(--text); cursor: pointer; transition: transform .15s ease, background .15s ease;
+  }
+  .reason:active { transform: scale(0.97); }
+  .reason[aria-pressed="true"] { background: var(--blue); color: #fff; }
+  .reason .ic { font-size: 22px; display: block; margin-bottom: 6px; }
+  .send {
+    margin-top: 16px; width: 100%; appearance: none; border: 0; border-radius: 14px;
+    background: var(--blue); color: #fff; font: inherit; font-size: 17px; font-weight: 600;
+    padding: 16px; cursor: pointer;
+  }
+  .send:disabled { background: #c7c7cc; cursor: not-allowed; }
+  .status { margin-top: 16px; font-size: 15px; min-height: 22px; }
+  .ok { color: #248a3d; }
+  .err { color: #d70015; }
+  .hidden { display: none !important; }
+  .bell {
+    width: 96px; height: 96px; border-radius: 50%; margin: 8px auto 18px;
+    background: #e8f2ff; display: flex; align-items: center; justify-content: center;
+    font-size: 40px;
+  }
+  .bell.ring { animation: ring 1.2s ease-in-out infinite; }
+  @keyframes ring { 0%,100%{transform:rotate(0)} 20%{transform:rotate(14deg)} 40%{transform:rotate(-12deg)} 60%{transform:rotate(8deg)} 80%{transform:rotate(-4deg)} }
+  @media (prefers-reduced-motion: reduce) { .bell.ring { animation: none; } }
+</style>
+</head>
+<body>
+<main class="wrap">
+  <p class="brand">فريج بن عاقول</p>
+  <h1 id="title">جاري التحميل…</h1>
+  <p class="table-label" id="tableLabel"></p>
+
+  <section class="card hidden" id="formCard" aria-live="polite">
+    <div class="reasons" role="group" aria-label="سبب النداء">
+      <button class="reason" data-reason="waiter" aria-pressed="false"><span class="ic">🔔</span>الويتر</button>
+      <button class="reason" data-reason="bill" aria-pressed="false"><span class="ic">🧾</span>الحساب</button>
+      <button class="reason" data-reason="question" aria-pressed="false"><span class="ic">💬</span>استفسار</button>
+      <button class="reason" data-reason="water" aria-pressed="false"><span class="ic">💧</span>ماء</button>
+    </div>
+    <button class="send" id="sendBtn" disabled>إرسال النداء</button>
+    <div class="status" id="status"></div>
+  </section>
+
+  <section class="card hidden" id="errCard">
+    <p class="err" id="errText"></p>
+  </section>
+
+  <section class="card hidden" id="doneCard">
+    <div class="bell ring">🔔</div>
+    <p style="font-size:18px;font-weight:600;margin:0 0 6px;">تم إرسال النداء</p>
+    <p style="color:var(--muted);margin:0;">سيأتيك الموظف قريباً</p>
+  </section>
+</main>
+
+<script>
+const SUPABASE_URL = "https://dbaddkvgxktxryrnelpl.supabase.co";
+const SUPABASE_KEY = "sb_publishable_SQStCSbMDGQfSYtnEAQLRg_kX7ZXW7-";
+const COOLDOWN_MS = 60_000;
+
+const sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+const $ = (id) => document.getElementById(id);
+
+const REASON_LABELS = { waiter: "الويتر", bill: "الحساب", question: "استفسار", water: "ماء" };
+let selected = null;
+let token = new URLSearchParams(location.search).get("t");
+
+function show(id) { ["formCard","errCard","doneCard"].forEach(x => $(x).classList.toggle("hidden", x !== id)); }
+function fail(msg) { $("errText").textContent = msg; show("errCard"); }
+
+async function loadTable() {
+  if (!token) return fail("رمز الطاولة غير موجود. امسح الـ QR الموجود على الطاولة.");
+  const { data, error } = await sb.rpc("get_table_by_token", { p_token: token });
+  if (error || !data || data.length === 0) return fail("هذا الـ QR غير صالح، اطلب من الموظف المساعدة.");
+  const t = data[0];
+  $("title").textContent = "نادِ الويتر";
+  $("tableLabel").textContent = `طاولة ${t.table_no}`;
+  show("formCard");
+}
+
+document.querySelectorAll(".reason").forEach(btn => {
+  btn.addEventListener("click", () => {
+    selected = btn.dataset.reason;
+    document.querySelectorAll(".reason").forEach(b => b.setAttribute("aria-pressed", b === btn));
+    $("sendBtn").disabled = false;
+    $("status").textContent = "";
+  });
+});
+
+function cooldownKey() { return "call_cooldown_" + token; }
+
+$("sendBtn").addEventListener("click", async () => {
+  if (!selected) return;
+  const last = Number(localStorage.getItem(cooldownKey()) || 0);
+  const wait = COOLDOWN_MS - (Date.now() - last);
+  if (wait > 0) {
+    $("status").className = "status err";
+    $("status").textContent = `انتظر ${Math.ceil(wait / 1000)} ثانية قبل نداء جديد`;
+    return;
+  }
+  $("sendBtn").disabled = true;
+  $("status").className = "status";
+  $("status").textContent = "جاري الإرسال…";
+  try {
+    const { error } = await sb.rpc("create_service_call", { p_token: token, p_reason: selected });
+    if (error) throw error;
+    localStorage.setItem(cooldownKey(), String(Date.now()));
+    show("doneCard");
+    setTimeout(() => { show("formCard"); $("sendBtn").disabled = true; selected = null;
+      document.querySelectorAll(".reason").forEach(b => b.setAttribute("aria-pressed", "false"));
+      $("status").textContent = ""; }, 4000);
+  } catch (e) {
+    const msg = String(e.message || e);
+    $("status").className = "status err";
+    $("status").textContent = msg.includes("recently")
+      ? "تم إرسال نداء قبل قليل، الموظف في الطريق"
+      : "تعذر الإرسال، حاول مرة أخرى";
+    $("sendBtn").disabled = false;
+  }
+});
+
+loadTable();
+</script>
+</body>
+</html>
