@@ -79,24 +79,14 @@ let calls = new Map();
 let audioCtx = null;
 let soundOn = false;
 
+// صوت التنبيه من ملف notify.wav (نمط صوت الهاتف)
+const notifySound = new Audio("notify.wav");
+notifySound.volume = 1;
 function playChime() {
   if (!soundOn) return;
   try {
-    audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
-    if (audioCtx.state === "suspended") audioCtx.resume();
-    // نغمة مزدوجة أعلى وأوضح، تتكرر مرتين
-    [0, 0.45].forEach((delay) => {
-      [880, 1175].forEach((freq, i) => {
-        const t = audioCtx.currentTime + delay + i * 0.18;
-        const o = audioCtx.createOscillator(), g = audioCtx.createGain();
-        o.type = "triangle"; o.frequency.value = freq;
-        g.gain.setValueAtTime(0.0001, t);
-        g.gain.exponentialRampToValueAtTime(0.9, t + 0.02);
-        g.gain.exponentialRampToValueAtTime(0.001, t + 0.35);
-        o.connect(g); g.connect(audioCtx.destination);
-        o.start(t); o.stop(t + 0.4);
-      });
-    });
+    notifySound.currentTime = 0;
+    notifySound.play().catch(() => {});
   } catch (_) {}
 }
 
