@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>شاشة النداءات - جبلة حبشي</title>
+<title>شاشة النداءات</title>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <style>
   :root {
@@ -54,10 +54,11 @@
 
 <div id="app" class="hidden">
   <header>
-    <h1>النداءات · جبلة حبشي</h1>
+    <h1 id="branchTitle">النداءات</h1>
     <div style="display:flex;gap:10px;align-items:center;">
       <span class="count" id="count">0</span>
       <button class="sound-btn" id="soundBtn">🔔 تفعيل الصوت</button>
+      <button class="sound-btn" id="logoutBtn">خروج</button>
     </div>
   </header>
   <main>
@@ -69,12 +70,30 @@
 <script>
 const SUPABASE_URL = "https://dbaddkvgxktxryrnelpl.supabase.co";
 const SUPABASE_KEY = "sb_publishable_SQStCSbMDGQfSYtnEAQLRg_kX7ZXW7-";
-const BRANCH = "jebla-hebshi";
+const TITLE = "النداءات";
 const LATE_MS = 120_000;
 
 const sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 const $ = (id) => document.getElementById(id);
 const REASON = { waiter: "يطلب الويتر", bill: "يطلب الحساب", question: "استفسار", water: "يطلب ماء" };
+let BRANCH = null;
+let BRANCH_LABEL = "";
+
+// الفرع يتحدد من حساب الموظف (جدول staff_branches)
+async function loadBranch() {
+  const { data, error } = await sb.rpc("my_branch");
+  if (error) return "تعذر تحميل بيانات الفرع، حدّث الصفحة";
+  if (!data || !data.length) return "هذا الحساب غير مربوط بأي فرع";
+  BRANCH = data[0].code;
+  BRANCH_LABEL = data[0].name;
+  $("branchTitle").textContent = `${TITLE} · ${BRANCH_LABEL}`;
+  document.title = `${TITLE} - ${BRANCH_LABEL}`;
+  return "";
+}
+
+async function logout() { await sb.auth.signOut({ scope: "local" }); location.reload(); }
+$("logoutBtn").addEventListener("click", logout);
+
 let calls = new Map();
 let audioCtx = null;
 let soundOn = false;
@@ -166,6 +185,8 @@ function subscribe() {
 setInterval(() => { if (calls.size) render(); }, 15_000);
 
 async function startApp() {
+  const err = await loadBranch();
+  if (err) { $("loginMsg").textContent = err; return; }
   $("loginBox").classList.add("hidden");
   $("app").classList.remove("hidden");
   await loadOpen();

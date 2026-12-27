@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>QR الطاولات - جبلة حبشي</title>
+<title>QR الطاولات</title>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 <style>
@@ -48,8 +48,11 @@
 
 <div id="app" class="hidden">
   <header>
-    <h1>QR الطاولات · جبلة حبشي</h1>
-    <button class="ghost" onclick="window.print()">طباعة</button>
+    <h1 id="branchTitle">QR الطاولات</h1>
+    <div style="display:flex;gap:10px;">
+      <button class="ghost" onclick="window.print()">طباعة</button>
+      <button class="ghost" id="logoutBtn">خروج</button>
+    </div>
   </header>
   <main>
     <div class="bar">
@@ -64,13 +67,30 @@
 <script>
 const SUPABASE_URL = "https://dbaddkvgxktxryrnelpl.supabase.co";
 const SUPABASE_KEY = "sb_publishable_SQStCSbMDGQfSYtnEAQLRg_kX7ZXW7-";
-const BRANCH = "jebla-hebshi";
-const BRANCH_LABEL = "جبلة حبشي";
+const TITLE = "QR الطاولات";
 
 const sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 const $ = (id) => document.getElementById(id);
 
-$("baseUrl").value = localStorage.getItem("calls_base_url") || "";
+let BRANCH = null;
+let BRANCH_LABEL = "";
+
+// الفرع يتحدد من حساب الموظف (جدول staff_branches)
+async function loadBranch() {
+  const { data, error } = await sb.rpc("my_branch");
+  if (error) return "تعذر تحميل بيانات الفرع، حدّث الصفحة";
+  if (!data || !data.length) return "هذا الحساب غير مربوط بأي فرع";
+  BRANCH = data[0].code;
+  BRANCH_LABEL = data[0].name;
+  $("branchTitle").textContent = `${TITLE} · ${BRANCH_LABEL}`;
+  document.title = `${TITLE} - ${BRANCH_LABEL}`;
+  return "";
+}
+
+async function logout() { await sb.auth.signOut({ scope: "local" }); location.reload(); }
+$("logoutBtn").addEventListener("click", logout);
+
+$("baseUrl").value = localStorage.getItem("calls_base_url") || new URL("customer.html", location.href).href;
 
 async function loadTables() {
   const base = $("baseUrl").value.trim();
@@ -107,7 +127,9 @@ $("loginBtn").addEventListener("click", async () => {
   showApp();
 });
 
-function showApp() {
+async function showApp() {
+  const err = await loadBranch();
+  if (err) { $("loginMsg").textContent = err; return; }
   $("loginBox").classList.add("hidden");
   $("app").classList.remove("hidden");
   if ($("baseUrl").value) loadTables();
