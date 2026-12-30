@@ -27,6 +27,10 @@
   .call .reason { font-size:16px; margin:4px 0 2px; font-weight:500; }
   .call .time { font-size:14px; color:var(--muted); }
   .call .late-tag { color:var(--red); font-weight:600; font-size:14px; }
+  .call.car { background:#fff8e6; }
+  .info { margin:8px 0 0; font-size:18px; overflow-wrap:anywhere; }
+  .items { list-style:none; margin:12px 0 0; padding:10px 0 0; border-top:1px solid var(--line); font-size:18px; line-height:1.7; }
+  .note { margin:8px 0 0; padding:8px 10px; border-radius:10px; background:#fff4d6; color:#5c4300; font-size:16px; overflow-wrap:anywhere; }
   .done {
     margin-top:14px; width:100%; appearance:none; border:0; border-radius:12px; padding:14px;
     background:var(--blue); color:#fff; font:inherit; font-size:16px; font-weight:600; cursor:pointer;
@@ -75,7 +79,7 @@ const LATE_MS = 120_000;
 
 const sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 const $ = (id) => document.getElementById(id);
-const REASON = { waiter: "يطلب الويتر", bill: "يطلب الحساب", question: "استفسار", water: "يطلب ماء" };
+const REASON = { waiter: "يطلب الويتر", bill: "يطلب الحساب", question: "استفسار", water: "يطلب ماء", bread: "يطلب خبز", other: "طلب آخر", order: "طلب من المنيو", car: "واصل بالسيارة، ينتظر طلب الهاتف" };
 let BRANCH = null;
 let BRANCH_LABEL = "";
 
@@ -98,21 +102,34 @@ let calls = new Map();
 let audioCtx = null;
 let soundOn = false;
 
-// صوت التنبيه من ملف notify.wav (نمط صوت الهاتف)
-const notifySound = new Audio("notify.wav");
-notifySound.volume = 1;
-function playChime() {
+// صوت نداء الطاولات (جرس بنغمتين)
+const notifySound = new Audio("notify-table.wav");
+// صوت خاص بنداء السيارة
+const carSound = new Audio("notify-car.wav");
+function play(sound) {
+  try { sound.currentTime = 0; sound.play().catch(() => {}); } catch (_) {}
+}
+// كل نوع نداء بصوته، وإذا النوعين مفتوحين يشتغل صوت السيارة أولاً ثم صوت الطاولات
+let secondTimer = null;
+function playChime(car, table) {
   if (!soundOn) return;
-  try {
-    notifySound.currentTime = 0;
-    notifySound.play().catch(() => {});
-  } catch (_) {}
+  clearTimeout(secondTimer);
+  if (car) play(carSound);
+  if (table && !car) play(notifySound);
+  if (table && car) secondTimer = setTimeout(() => play(notifySound), 1600);
+}
+function playOpen() {
+  const open = [...calls.values()];
+  playChime(open.some(c => c.reason === "car"), open.some(c => c.reason !== "car"));
 }
 
 $("soundBtn").addEventListener("click", () => {
   soundOn = true;
   $("soundBtn").textContent = "🔔 الصوت مفعّل";
-  playChime();
+  // الآيباد يسمح بالصوت فقط إذا بدأ من ضغطة، فنجهز صوت الطاولات بصمت هنا
+  notifySound.muted = true;
+  Promise.resolve(notifySound.play()).catch(() => {}).then(() => { notifySound.pause(); notifySound.muted = false; });
+  playChime(true, true);
   updateAlarm();
 });
 
@@ -131,10 +148,29 @@ function render() {
     const late = Date.now() - new Date(c.created_at).getTime() > LATE_MS;
     const card = document.createElement("div");
     card.className = "call" + (late ? " late" : "");
-    const t = document.createElement("p"); t.className = "table"; t.textContent = `طاولة ${c.table_no}`;
+    const t = document.createElement("p"); t.className = "table"; t.textContent = c.reason === "car" ? "🚗 برّا" : `طاولة ${c.table_no}`;
     const r = document.createElement("p"); r.className = "reason"; r.textContent = REASON[c.reason] || c.reason;
     const tm = document.createElement("p"); tm.className = "time"; tm.textContent = timeAgo(c.created_at);
     card.append(t, r, tm);
+    if (c.reason === "car") {
+      card.classList.add("car");
+      [["الاسم أو الهاتف", c.contact], ["السيارة", c.car]].forEach(([k, v]) => {
+        const p = document.createElement("p"); p.className = "info";
+        const b = document.createElement("b"); b.textContent = v || "";
+        p.append(`${k}: `, b); card.append(p);
+      });
+    }
+    if (Array.isArray(c.items)) {
+      const ul = document.createElement("ul"); ul.className = "items";
+      c.items.forEach(x => {
+        const li = document.createElement("li"), q = document.createElement("b");
+        q.textContent = `${x.qty} ×`;
+        li.append(q, ` ${x.name}${x.size ? ` (${x.size})` : ""}`);
+        ul.append(li);
+      });
+      card.append(ul);
+    }
+    if (c.note) { const nt = document.createElement("p"); nt.className = "note"; nt.textContent = `ملاحظة: ${c.note}`; card.append(nt); }
     if (late) { const l = document.createElement("p"); l.className = "late-tag"; l.textContent = "تأخر الرد"; card.append(l); }
     const btn = document.createElement("button"); btn.className = "done"; btn.textContent = "تمت المعالجة";
     btn.addEventListener("click", () => markDone(c.id));
@@ -151,7 +187,7 @@ let alarmTimer = null;
 function updateAlarm() {
   const hasOpen = calls.size > 0;
   if (hasOpen && soundOn && !alarmTimer) {
-    alarmTimer = setInterval(playChime, 10_000);
+    alarmTimer = setInterval(playOpen, 10_000);
   } else if (!hasOpen && alarmTimer) {
     clearInterval(alarmTimer);
     alarmTimer = null;
@@ -176,7 +212,7 @@ async function loadOpen() {
 function subscribe() {
   sb.channel("calls-" + BRANCH)
     .on("postgres_changes", { event: "INSERT", schema: "public", table: "service_calls", filter: `branch_code=eq.${BRANCH}` },
-      (p) => { calls.set(p.new.id, p.new); render(); playChime(); })
+      (p) => { calls.set(p.new.id, p.new); render(); playChime(p.new.reason === "car", p.new.reason !== "car"); })
     .on("postgres_changes", { event: "UPDATE", schema: "public", table: "service_calls", filter: `branch_code=eq.${BRANCH}` },
       (p) => { if (p.new.status !== "open") calls.delete(p.new.id); else calls.set(p.new.id, p.new); render(); })
     .subscribe();

@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>QR الطاولات</title>
+<title>QR الفرع</title>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 <style>
@@ -48,7 +48,7 @@
 
 <div id="app" class="hidden">
   <header>
-    <h1 id="branchTitle">QR الطاولات</h1>
+    <h1 id="branchTitle">QR الفرع</h1>
     <div style="display:flex;gap:10px;">
       <button class="ghost" onclick="window.print()">طباعة</button>
       <button class="ghost" id="logoutBtn">خروج</button>
@@ -67,7 +67,7 @@
 <script>
 const SUPABASE_URL = "https://dbaddkvgxktxryrnelpl.supabase.co";
 const SUPABASE_KEY = "sb_publishable_SQStCSbMDGQfSYtnEAQLRg_kX7ZXW7-";
-const TITLE = "QR الطاولات";
+const TITLE = "QR الفرع";
 
 const sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 const $ = (id) => document.getElementById(id);
@@ -96,19 +96,20 @@ async function loadTables() {
   const base = $("baseUrl").value.trim();
   if (!base) { appMsg("أدخل رابط صفحة الزبون أولاً"); return; }
   localStorage.setItem("calls_base_url", base);
-  const { data, error } = await sb.from("restaurant_tables").select("table_no, token, active")
-    .eq("branch_code", BRANCH).order("table_no");
-  if (error) { appMsg("تعذر تحميل الطاولات"); return; }
-  $("grid").innerHTML = "";
-  data.forEach(t => {
-    const url = `${base}?t=${encodeURIComponent(t.token)}`;
+  // QR واحد للفرع، والزبون يختار رقم طاولته من الصفحة
+  const url = `${base}?b=${encodeURIComponent(BRANCH)}`;
+  $("grid").replaceChildren();
+  [["الطاولات", url, "امسح الرمز لنداء الموظف أو الطلب من المنيو"],
+   ["مواقف السيارات", url + "#car", "طلبت بالهاتف؟ امسح الرمز ونجيب لك الطلب للسيارة"]].forEach(([title, link, text]) => {
     const card = document.createElement("div");
     card.className = "tag";
-    const h = document.createElement("h2"); h.textContent = `${BRANCH_LABEL} · طاولة ${t.table_no}`;
+    const h = document.createElement("h2"); h.textContent = `${BRANCH_LABEL} · ${title}`;
     const box = document.createElement("div");
-    card.append(h, box);
+    const p = document.createElement("p"); p.textContent = text;
+    const a = document.createElement("p"); a.dir = "ltr"; a.textContent = link; a.style.cssText = "font-size:12px;overflow-wrap:anywhere;user-select:all";
+    card.append(h, box, p, a);
     $("grid").append(card);
-    new QRCode(box, { text: url, width: 160, height: 160, correctLevel: QRCode.CorrectLevel.M });
+    new QRCode(box, { text: link, width: 260, height: 260, correctLevel: QRCode.CorrectLevel.M });
   });
   appMsg("");
 }

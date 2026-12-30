@@ -3,157 +3,694 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>نادِ الويتر</title>
+<meta name="theme-color" content="#f5f5f7">
+<title>فريج بن عاقول · النداء والمنيو</title>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <style>
   :root {
-    --bg: #f5f5f7;
-    --card: #ffffff;
-    --text: #1d1d1f;
-    --muted: #6e6e73;
-    --blue: #0a84ff;
-    --line: rgba(0,0,0,0.08);
-    --radius: 18px;
-    --font: -apple-system, "SF Pro Arabic", "Segoe UI", Tahoma, Arial, sans-serif;
+    --bg:#f5f5f7; --card:#fff; --fill:#e9e9ed; --text:#1d1d1f; --muted:#5f5f64;
+    --blue:#0071e3; --green:#1f7a35; --green-bg:#e3f4e7; --red:#c4001a; --line:rgba(0,0,0,.1);
+    --ease:cubic-bezier(.16,1,.3,1);
+    --font:-apple-system,"SF Pro Arabic","Segoe UI",Tahoma,Arial,sans-serif;
   }
-  * { box-sizing: border-box; }
-  body {
-    margin: 0; min-height: 100dvh; background: var(--bg); color: var(--text);
-    font-family: var(--font); display: flex; align-items: center; justify-content: center;
-    padding: 24px 16px;
-  }
-  .wrap { width: 100%; max-width: 420px; text-align: center; }
-  .brand { font-size: 13px; color: var(--muted); margin-bottom: 8px; }
-  h1 { font-size: 28px; font-weight: 600; margin: 0 0 4px; }
-  .table-label { font-size: 17px; color: var(--muted); margin: 0 0 28px; }
-  .card {
-    background: var(--card); border-radius: var(--radius); padding: 20px;
-    box-shadow: 0 1px 2px rgba(0,0,0,0.04);
-  }
-  .reasons { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
-  .reason {
-    appearance: none; border: 0; border-radius: 14px; background: #f2f2f4;
-    padding: 18px 10px; font: inherit; font-size: 16px; font-weight: 500;
-    color: var(--text); cursor: pointer; transition: transform .15s ease, background .15s ease;
-  }
-  .reason:active { transform: scale(0.97); }
-  .reason[aria-pressed="true"] { background: var(--blue); color: #fff; }
-  .reason .ic { font-size: 22px; display: block; margin-bottom: 6px; }
-  .send {
-    margin-top: 16px; width: 100%; appearance: none; border: 0; border-radius: 14px;
-    background: var(--blue); color: #fff; font: inherit; font-size: 17px; font-weight: 600;
-    padding: 16px; cursor: pointer;
-  }
-  .send:disabled { background: #c7c7cc; cursor: not-allowed; }
-  .status { margin-top: 16px; font-size: 15px; min-height: 22px; }
-  .ok { color: #248a3d; }
-  .err { color: #d70015; }
-  .hidden { display: none !important; }
-  .bell {
-    width: 96px; height: 96px; border-radius: 50%; margin: 8px auto 18px;
-    background: #e8f2ff; display: flex; align-items: center; justify-content: center;
-    font-size: 40px;
-  }
-  .bell.ring { animation: ring 1.2s ease-in-out infinite; }
+  * { box-sizing:border-box; }
+  html { scroll-behavior:smooth; -webkit-text-size-adjust:100%; }
+  body { margin:0; background:var(--bg); color:var(--text); font-family:var(--font); line-height:1.5; -webkit-tap-highlight-color:transparent; }
+  ::selection { background:#cfe4fb; }
+  button,select { font:inherit; color:inherit; }
+  :focus-visible { outline:3px solid var(--blue); outline-offset:2px; }
+  .wrap { max-width:640px; margin:0 auto; padding:0 16px calc(40px + env(safe-area-inset-bottom)); }
+  .wrap:has(#home:not([hidden])) { max-width:none; padding-bottom:0; }
+  h1,h2,p { margin:0; }
+  h1,h2 { font-size:28px; font-weight:600; line-height:1.3; }
+  .screen { min-height:100dvh; max-width:420px; margin:0 auto; padding:24px 0; display:flex; flex-direction:column; justify-content:center; text-align:center; }
+  .top { font-size:14px; color:var(--muted); margin-bottom:6px; }
+  .sub { font-size:17px; color:var(--muted); margin:4px 0 26px; min-height:26px; }
+  .sub strong { color:var(--text); font-weight:600; }
+  .card { background:var(--card); border-radius:18px; padding:20px; box-shadow:0 1px 2px rgba(0,0,0,.04); }
+  .tiles { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+  .tile { display:flex; flex-direction:column; align-items:center; justify-content:center; gap:6px; min-height:96px; border:0; border-radius:14px; background:#f2f2f4; color:var(--text); text-decoration:none; font-size:17px; font-weight:500; cursor:pointer; transition:transform .15s ease; }
+  .tile:active { transform:scale(.97); }
+  .tile .ic { font-size:26px; line-height:1.2; }
+  .tile[aria-pressed="true"] { background:var(--blue); color:#fff; }
+  .step { margin:22px 0 12px; font-size:17px; font-weight:600; }
+  #pick .tile { min-height:124px; } #pick .ic { font-size:34px; }
+  #pick .wide { grid-column:1/-1; }
+  .tile small { font-size:14px; font-weight:400; color:var(--muted); }
+  #carForm { text-align:start; }
+  #carForm label { display:block; margin:0 0 6px; font-size:16px; font-weight:500; }
+  #carForm input { width:100%; min-height:52px; margin-bottom:16px; padding:0 14px; border:1px solid var(--line); border-radius:12px; background:var(--card); color:inherit; font:inherit; font-size:17px; }
+  #carForm input::placeholder { color:var(--muted); }
+  #carForm input[aria-invalid="true"] { border-color:var(--red); }
+  .send { width:100%; min-height:56px; border:0; border-radius:14px; background:var(--blue); color:#fff; font-size:18px; font-weight:600; cursor:pointer; }
+  .send[aria-busy="true"] { opacity:.6; }
+  /* الصفحة الأولى: صورة الأطباق */
+  #home { max-width:none; margin:0 -16px; padding:24px 16px calc(16px + env(safe-area-inset-bottom)); justify-content:flex-end; background:url(img/bg-food.webp) center/cover #2b1a0e; }
+  .panel { width:100%; max-width:420px; margin:0 auto; padding:22px 14px 14px; border-radius:26px; background:#fdf6ea; color:#2b1a0e; }
+  .logo { display:block; width:170px; height:auto; margin:0 auto 8px; }
+  #home .sub { margin:0 0 18px; font-size:16px; color:#5a3a20; }
+  #home .tiles { gap:10px; }
+  #home .tile { background:#f3e5cf; color:#2b1a0e; font-weight:600; }
+  #home .tile small { display:block; color:#6b5140; }
+  #home #pick .tile { min-height:104px; } #home #pick .ic { font-size:30px; }
+  #home #pick .wide { flex-direction:row; gap:14px; min-height:76px; text-align:start; }
+  #branches .tile { min-height:58px; }
+  .link { align-self:center; margin-top:14px; min-height:44px; padding:8px 20px; color:var(--blue); font-size:17px; text-decoration:none; }
+  .bell { width:96px; height:96px; border-radius:50%; margin:8px auto 18px; background:#e8f2ff; display:flex; align-items:center; justify-content:center; font-size:40px; animation:ring 1.2s ease-in-out infinite; }
   @keyframes ring { 0%,100%{transform:rotate(0)} 20%{transform:rotate(14deg)} 40%{transform:rotate(-12deg)} 60%{transform:rotate(8deg)} 80%{transform:rotate(-4deg)} }
-  @media (prefers-reduced-motion: reduce) { .bell.ring { animation: none; } }
+  .d1 { font-size:18px; font-weight:600; margin-bottom:6px; } .d2 { color:var(--muted); }
+  .bar { position:sticky; top:0; z-index:5; background:var(--bg); display:flex; justify-content:space-between; align-items:center; margin-bottom:12px; padding:12px 0; }
+  .bar a { display:flex; align-items:center; min-height:46px; padding:0 4px; color:var(--blue); font-size:17px; text-decoration:none; }
+  .bar .main { padding:0 18px; border-radius:14px; background:var(--blue); color:#fff; font-weight:600; font-size:16px; }
+  .tables { display:grid; grid-template-columns:repeat(5,1fr); gap:10px; }
+  .tb { position:relative; min-height:54px; padding:0; border:0; border-radius:14px; background:#f2f2f4; font-size:21px; font-weight:600; cursor:pointer; font-variant-numeric:tabular-nums; transition:background .2s,color .2s,transform .2s var(--ease); }
+  .tb:active { transform:scale(.94); }
+  .tb.mine { border:2px solid var(--blue); }
+  .tb.busy { color:var(--muted); background:var(--fill); }
+  .tb.sent { background:var(--green); border-color:var(--green); color:#fff; }
+  .tables[aria-busy="true"] .tb { cursor:progress; }
+  .status { margin:14px 0 0; padding:12px 14px; border-radius:12px; font-size:16px; font-weight:500; color:var(--muted); }
+  .status.ok { background:var(--green-bg); color:#14581f; }
+  .status.err { background:#fdeaec; color:var(--red); }
+
+  .cats { position:sticky; top:70px; z-index:4; background:var(--bg); display:flex; gap:8px; overflow-x:auto; margin:0 -16px; padding:10px 16px; scrollbar-width:none; }
+  .cats::-webkit-scrollbar { display:none; }
+  .cats button { flex:none; min-height:44px; padding:0 16px; border:0; border-radius:22px; background:var(--card); font-size:16px; font-weight:500; cursor:pointer; }
+  .cats button[aria-pressed="true"] { background:var(--blue); color:#fff; }
+  .grp { scroll-margin-top:126px; padding-top:18px; }
+  .grp h3 { font-size:19px; font-weight:600; margin:0 0 10px; }
+  .grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; }
+  @media (min-width:560px) { .grid { grid-template-columns:repeat(3,minmax(0,1fr)); } }
+  .dish { background:var(--card); border-radius:18px; padding:8px 8px 14px; }
+  .dish img { display:block; width:100%; height:auto; aspect-ratio:1; object-fit:cover; border-radius:12px; background:var(--fill); }
+  .dish b,.dish p { padding:0 4px; }
+  .dish b { display:block; margin-top:8px; font-size:17px; font-weight:600; line-height:1.35; }
+  .dish p { margin:2px 0 0; font-size:14px; color:var(--muted); }
+  .status:empty { display:none; }
+  [hidden] { display:none !important; }
+  .dish { display:flex; flex-direction:column; }
+  .dish p { margin-bottom:10px; }
+  .sizes { display:grid; grid-template-columns:repeat(3,1fr); gap:4px; margin:auto 0 6px; padding:3px; border-radius:11px; background:#f2f2f4; }
+  .sizes button { min-height:38px; padding:0; border:0; border-radius:8px; background:none; font-size:14px; font-weight:500; cursor:pointer; }
+  .sizes button[aria-pressed="true"] { background:var(--card); box-shadow:0 1px 2px rgba(0,0,0,.14); }
+  .add { min-height:44px; border:0; border-radius:11px; background:#e8f2ff; color:#0059b3; font-size:16px; font-weight:600; cursor:pointer; }
+  .dish .add:first-of-type,.dish .qty { margin-top:auto; } .dish .sizes + .add,.dish .sizes + .qty { margin-top:0; }
+  .qty { display:grid; grid-template-columns:44px 1fr 44px; align-items:center; min-height:44px; border-radius:11px; background:var(--blue); color:#fff; text-align:center; font-size:17px; font-weight:600; font-variant-numeric:tabular-nums; }
+  .qty button { height:44px; border:0; background:none; color:#fff; font-size:24px; line-height:1; cursor:pointer; }
+  .cartbar { position:sticky; bottom:calc(14px + env(safe-area-inset-bottom)); z-index:6; display:flex; align-items:center; justify-content:space-between; min-height:58px; margin-top:20px; padding:0 20px; border-radius:16px; background:var(--blue); color:#fff; text-decoration:none; font-size:18px; font-weight:600; box-shadow:0 8px 24px rgba(0,0,0,.18); }
+  .cartbar span { font-size:16px; font-weight:500; }
+  .lines { list-style:none; margin:0; padding:0; text-align:start; }
+  .lines li { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:10px 0; border-bottom:1px solid var(--line); font-size:17px; font-weight:500; }
+  .lines .qty { width:128px; flex:none; background:#f2f2f4; color:var(--text); } .lines .qty button { color:var(--blue); }
+  textarea { width:100%; border:1px solid var(--line); border-radius:12px; padding:12px; font:inherit; font-size:16px; color:inherit; resize:none; }
+  textarea::placeholder { color:var(--muted); }
+  @media (max-width:350px) { .tables { grid-template-columns:repeat(4,1fr); } }
+  @media (prefers-reduced-motion:reduce) { html { scroll-behavior:auto; } * { transition:none !important; animation:none !important; } }
 </style>
 </head>
 <body>
-<main class="wrap">
-  <p class="brand">فريج بن عاقول</p>
-  <h1 id="title">جاري التحميل…</h1>
-  <p class="table-label" id="tableLabel"></p>
+<div class="wrap">
+  <main>
+    <section class="screen" id="home">
+      <div class="panel">
+      <h1><img class="logo" src="img/logo.png" width="360" height="228" alt="فريج بن عاقول"></h1>
+      <p class="sub" data-branch></p>
+      <div>
+        <div class="tiles" id="pick">
+          <a class="tile" href="#call"><span class="ic" aria-hidden="true">🔔</span>نداء الموظف</a>
+          <a class="tile" href="#menu"><span class="ic" aria-hidden="true">🍽️</span>المنيو والطلب</a>
+          <a class="tile wide" href="#car"><span class="ic" aria-hidden="true">🚗</span><span>وصلت بالسيارة<small>لاستلام طلب الهاتف</small></span></a>
+        </div>
+        <div class="tiles" id="branches" hidden></div>
+      </div>
+      </div>
+    </section>
 
-  <section class="card hidden" id="formCard" aria-live="polite">
-    <div class="reasons" role="group" aria-label="سبب النداء">
-      <button class="reason" data-reason="waiter" aria-pressed="false"><span class="ic">🔔</span>الويتر</button>
-      <button class="reason" data-reason="bill" aria-pressed="false"><span class="ic">🧾</span>الحساب</button>
-      <button class="reason" data-reason="question" aria-pressed="false"><span class="ic">💬</span>استفسار</button>
-      <button class="reason" data-reason="water" aria-pressed="false"><span class="ic">💧</span>ماء</button>
-    </div>
-    <button class="send" id="sendBtn" disabled>إرسال النداء</button>
-    <div class="status" id="status"></div>
-  </section>
+    <section class="screen" id="car" hidden>
+      <p class="top">فريج بن عاقول</p>
+      <h2 id="carTitle">وصلت بالسيارة</h2>
+      <p class="sub" data-branch></p>
+      <div class="card">
+        <form id="carForm" novalidate>
+          <label for="contact">اسمك أو رقم هاتفك في الطلب</label>
+          <input id="contact" maxlength="40" autocomplete="name" enterkeyhint="next">
+          <label for="carDesc">نوع السيارة ولونها أو رقمها</label>
+          <input id="carDesc" maxlength="40" placeholder="مثال: كامري بيضاء" autocomplete="off" enterkeyhint="send">
+          <button class="send" id="carSend">أنا برّا، جيبوا الطلب</button>
+          <p class="status" id="carStatus" role="status"></p>
+        </form>
+        <div id="carDone" hidden>
+          <div class="bell" aria-hidden="true">🚗</div>
+          <p class="d1" id="carDoneText" role="status"></p>
+          <p class="d2">خلك في سيارتك، الموظف بيجيب لك الطلب</p>
+        </div>
+      </div>
+      <a class="link" href="#home">رجوع</a>
+    </section>
 
-  <section class="card hidden" id="errCard">
-    <p class="err" id="errText"></p>
-  </section>
+    <section class="screen" id="call" hidden>
+      <p class="top">فريج بن عاقول</p>
+      <h2 id="callTitle">ماذا تريد؟</h2>
+      <p class="sub" data-branch></p>
+      <div class="card">
+        <div id="callForm">
+          <div class="tiles" role="group" aria-label="ماذا تريد؟">
+            <button type="button" class="tile" data-reason="bill" aria-pressed="false"><span class="ic" aria-hidden="true">🧾</span>الحساب</button>
+            <button type="button" class="tile" data-reason="water" aria-pressed="false"><span class="ic" aria-hidden="true">💧</span>ماء</button>
+            <button type="button" class="tile" data-reason="bread" aria-pressed="false"><span class="ic" aria-hidden="true">🍞</span>خبز</button>
+            <button type="button" class="tile" data-reason="other" aria-pressed="false"><span class="ic" aria-hidden="true">💬</span>أخرى</button>
+          </div>
+          <h3 class="step">ثم اضغط رقم طاولتك</h3>
+          <div class="tables" id="tables"></div>
+          <p class="status" id="status" role="status"></p>
+        </div>
+        <div id="done" hidden>
+          <div class="bell" aria-hidden="true">🔔</div>
+          <p class="d1" id="doneText" role="status"></p>
+          <p class="d2">سيأتيك الموظف قريباً</p>
+        </div>
+      </div>
+      <a class="link" href="#home">رجوع</a>
+    </section>
 
-  <section class="card hidden" id="doneCard">
-    <div class="bell ring">🔔</div>
-    <p style="font-size:18px;font-weight:600;margin:0 0 6px;">تم إرسال النداء</p>
-    <p style="color:var(--muted);margin:0;">سيأتيك الموظف قريباً</p>
-  </section>
-</main>
+    <section id="menu" hidden>
+      <div class="bar"><a href="#home">رجوع</a><a class="main" href="#call">🔔 نداء الموظف</a></div>
+      <h2>المنيو</h2>
+      <div class="cats" id="cats" role="group" aria-label="أقسام المنيو"></div>
+      <div id="dishes"></div>
+      <a class="cartbar" id="cartbar" href="#order" hidden>أكمل الطلب<span id="cartCount"></span></a>
+    </section>
+
+    <section class="screen" id="order" hidden>
+      <p class="top">فريج بن عاقول</p>
+      <h2 id="orderTitle">طلبك</h2>
+      <p class="sub" data-branch></p>
+      <div class="card">
+        <div id="orderForm">
+          <ul class="lines" id="lines"></ul>
+          <label class="step" for="note" style="display:block">ملاحظة (اختياري)</label>
+          <textarea id="note" rows="2" maxlength="200" placeholder="مثال: بدون فلفل"></textarea>
+          <h3 class="step">اضغط رقم طاولتك لإرسال الطلب</h3>
+          <div class="tables" id="orderTables"></div>
+          <p class="status" id="orderStatus" role="status"></p>
+        </div>
+        <div id="orderEmpty" hidden><p class="d2">ما اخترت شي من المنيو</p></div>
+        <div id="orderDone" hidden>
+          <div class="bell" aria-hidden="true">🍽️</div>
+          <p class="d1" id="orderDoneText" role="status"></p>
+          <p class="d2">الموظف بيمر عليك لتأكيد الطلب</p>
+        </div>
+      </div>
+      <a class="link" href="#menu">رجوع للمنيو</a>
+    </section>
+  </main>
+</div>
 
 <script>
 const SUPABASE_URL = "https://dbaddkvgxktxryrnelpl.supabase.co";
 const SUPABASE_KEY = "sb_publishable_SQStCSbMDGQfSYtnEAQLRg_kX7ZXW7-";
 const COOLDOWN_MS = 60_000;
 
-const sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+// لإضافة طبق أو حذفه: عدّل هذه القائمة، والصور في مجلد img
+const MENU = [
+ {
+  "name": "البيض",
+  "items": [
+   {
+    "name": "بيض وجبن",
+    "desc": "بيض مخفوق طري مع جبن مبشور ذايب.",
+    "img": "img/egg-cheese.webp",
+    "sizes": true
+   },
+   {
+    "name": "بيض مخلمة",
+    "desc": "عجة بيض فوقها قيمة بالبهارات وطماط وكزبرة.",
+    "img": "img/egg-binaqool.webp",
+    "sizes": true
+   },
+   {
+    "name": "بيض بالخضار",
+    "desc": "عجة بيض مع بطاط محمّر وطماط وفلفل أخضر.",
+    "img": "img/egg-veg.webp",
+    "sizes": true
+   },
+   {
+    "name": "بيض طماط",
+    "desc": "بيض مخفوق مع طماط مطبوخ.",
+    "img": "img/egg-tomato2.webp",
+    "sizes": true
+   },
+   {
+    "name": "شكشوكة",
+    "desc": "عجة بيض مع بصل وطماط.",
+    "img": "img/egg-shakshoka.webp",
+    "sizes": true
+   },
+   {
+    "name": "بيض مقلي",
+    "desc": "عجة بيض سادة.",
+    "img": "img/egg-fried.webp",
+    "sizes": true
+   },
+   {
+    "name": "فاصوليا وبيض",
+    "desc": "بيض مخفوق مع فاصوليا بالطماط.",
+    "img": "img/egg-beans.webp",
+    "sizes": true
+   },
+   {
+    "name": "بيض عيون",
+    "desc": "بيض عيون بالملح والفلفل الأسود.",
+    "img": "img/egg-ayoon.webp",
+    "sizes": true
+   }
+  ]
+ },
+ {
+  "name": "أكلات شعبية",
+  "items": [
+   {
+    "name": "نخي",
+    "desc": "حمص مسلوق بالملح مع فلفل أحمر حار.",
+    "img": "img/nakhi.webp",
+    "sizes": true
+   },
+   {
+    "name": "باجلا",
+    "desc": "باجلا مسلوقة بالملح والكمون، تتعصر عليها ليمونة.",
+    "img": "img/baajla2.webp",
+    "sizes": true
+   },
+   {
+    "name": "دال",
+    "desc": "عدس مطبوخ بالبهارات.",
+    "img": "img/daal.webp",
+    "sizes": true
+   },
+   {
+    "name": "لوبا",
+    "desc": "لوبيا مسلوقة بالملح.",
+    "img": "img/looba.webp",
+    "sizes": true
+   },
+   {
+    "name": "نخي بن عاقول",
+    "desc": "نخي مسلوق مع فلفل أحمر مجفف على طريقة بن عاقول.",
+    "img": "img/nakhi-binaqool.webp",
+    "sizes": true
+   },
+   {
+    "name": "شيلة",
+    "desc": "طبق الشيلة البحريني.",
+    "img": "img/shila.webp",
+    "sizes": true
+   }
+  ]
+ },
+ {
+  "name": "الأطباق الرئيسية",
+  "items": [
+   {
+    "name": "كبدة لحم",
+    "desc": "كبدة لحم بالبصل والبطاط والفلفل والكزبرة.",
+    "img": "img/m-liver.webp",
+    "sizes": true
+   },
+   {
+    "name": "كبدة دجاج",
+    "desc": "كبدة دجاج مع بطاط وباذنجان وفلفل أخضر.",
+    "img": "img/m-chliver.webp",
+    "sizes": true
+   },
+   {
+    "name": "فاصوليا",
+    "desc": "فاصوليا مطبوخة بصلصة الطماط.",
+    "img": "img/m-beans.webp",
+    "sizes": true
+   },
+   {
+    "name": "فول وجبن",
+    "desc": "فول مدمّس مع جبن.",
+    "img": "img/m-foulcheese.webp",
+    "sizes": true
+   },
+   {
+    "name": "ناشف دجاج",
+    "desc": "دجاج مفتّت مع حمص بالبهارات.",
+    "img": "img/m-chicken.webp",
+    "sizes": true
+   }
+  ]
+ },
+ {
+  "name": "أطباق جانبية",
+  "items": [
+   {
+    "name": "فلافل",
+    "desc": "أقراص فلافل مقرمشة.",
+    "img": "img/s-falafel.webp"
+   },
+   {
+    "name": "جبن مبشور",
+    "desc": "جبن مبشور مع خبزة.",
+    "img": "img/s-cheese.webp"
+   },
+   {
+    "name": "كباب خضار",
+    "desc": "كباب خضار شعبي.",
+    "img": "img/s-kabab.webp"
+   },
+   {
+    "name": "سمبوسة جبن",
+    "desc": "سمبوسة مقرمشة محشية جبن.",
+    "img": "img/s-sambosa.webp"
+   }
+  ]
+ },
+ {
+  "name": "الحلويات",
+  "items": [
+   {
+    "name": "فتيتة",
+    "desc": "فتيتة بحرينية بالسكر والهيل.",
+    "img": "img/w-fateeta.webp"
+   },
+   {
+    "name": "عصيدة",
+    "desc": "عصيدة بالسمن والهيل.",
+    "img": "img/w-aseeda.webp"
+   },
+   {
+    "name": "بلاليط",
+    "desc": "شعيرية حلوة بالهيل مع عجة بيض.",
+    "img": "img/w-balaleet.webp"
+   },
+   {
+    "name": "لقيمات",
+    "desc": "لقيمات مقرمشة بالدبس والسمسم.",
+    "img": "img/w-luqaimat.webp"
+   }
+  ]
+ },
+ {
+  "name": "المشروبات",
+  "items": [
+   {
+    "name": "شاي كرك",
+    "desc": "كرك بالحليب والهيل.",
+    "img": "img/d-karak-thermos.webp"
+   },
+   {
+    "name": "شاي أحمر",
+    "desc": "شاي أحمر بالهيل.",
+    "img": "img/d-karak-thermos.webp"
+   }
+  ]
+ }
+];
+
 const $ = (id) => document.getElementById(id);
+const api = window.DEMO_API || (() => {
+  const sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+  return (fn, args) => sb.rpc(fn, args);
+})();
+const params = new URLSearchParams(location.search);
+let branch = null;    // { code, name, tables } من رابط QR الفرع: customer.html?b=كود_الفرع
+let myTable = null;   // تتحدد من رموز QR القديمة الموجودة على الطاولات
+let sending = false;
+const REASONS = { bill: "الحساب", water: "ماء", bread: "خبز", other: "أخرى" };
+let reason = null;
+const sentAt = {};
 
-const REASON_LABELS = { waiter: "الويتر", bill: "الحساب", question: "استفسار", water: "ماء" };
-let selected = null;
-let token = new URLSearchParams(location.search).get("t");
+function say(text, cls = "") { $("status").textContent = text; $("status").className = "status " + cls; }
 
-function show(id) { ["formCard","errCard","doneCard"].forEach(x => $(x).classList.toggle("hidden", x !== id)); }
-function fail(msg) { $("errText").textContent = msg; show("errCard"); }
-
-async function loadTable() {
-  if (!token) return fail("رمز الطاولة غير موجود. امسح الـ QR الموجود على الطاولة.");
-  const { data, error } = await sb.rpc("get_table_by_token", { p_token: token });
-  if (error || !data || data.length === 0) return fail("هذا الـ QR غير صالح، اطلب من الموظف المساعدة.");
-  const t = data[0];
-  $("title").textContent = "نادِ الويتر";
-  $("tableLabel").textContent = `طاولة ${t.table_no}`;
-  show("formCard");
+let afterBranch = "";   // رابط السيارة بدون فرع: يرجع لها بعد اختيار الفرع
+function setBranch(b) {
+  if (afterBranch) { location.hash = afterBranch; afterBranch = ""; }
+  branch = b;
+  document.querySelectorAll("[data-branch]").forEach(x => { x.textContent = `فرع ${b.name}`; });
+  $("branches").hidden = true;
+  $("pick").hidden = false;
+  drawTables();
 }
 
-document.querySelectorAll(".reason").forEach(btn => {
-  btn.addEventListener("click", () => {
-    selected = btn.dataset.reason;
-    document.querySelectorAll(".reason").forEach(b => b.setAttribute("aria-pressed", b === btn));
-    $("sendBtn").disabled = false;
-    $("status").textContent = "";
+function drawTables() {
+  const b = branch.code;
+  const make = (label, tap) => branch.tables.map(n => {
+    const el = document.createElement("button");
+    el.type = "button"; el.className = "tb"; el.textContent = n;
+    el.setAttribute("aria-label", `${label} ${n}`);
+    if (n === myTable) el.classList.add("mine");
+    if (tap === callStaff && Date.now() - (sentAt[[b, n, reason]] || 0) < COOLDOWN_MS) el.classList.add("sent");
+    el.addEventListener("click", () => tap(b, n, el));
+    return el;
   });
-});
+  $("tables").replaceChildren(...make("إرسال الطلب لطاولة", callStaff));
+  $("orderTables").replaceChildren(...make("إرسال طلب المنيو لطاولة", sendOrder));
+  say(myTable ? `أنت على طاولة ${myTable}` : "");
+}
 
-function cooldownKey() { return "call_cooldown_" + token; }
+let doneTimer;
+function showDone(text) {
+  $("doneText").textContent = text; $("callForm").hidden = true; $("done").hidden = false; $("callTitle").textContent = "وصل طلبك";
+  clearTimeout(doneTimer);
+  doneTimer = setTimeout(resetCall, 4000);
+}
+function pickReason(k) {
+  reason = k;
+  document.querySelectorAll("[data-reason]").forEach(b => b.setAttribute("aria-pressed", b.dataset.reason === k));
+  if (branch) drawTables();
+}
+function resetCall() {
+  clearTimeout(doneTimer);
+  $("callForm").hidden = false; $("done").hidden = true; $("callTitle").textContent = "ماذا تريد؟";
+  pickReason(null);
+}
 
-$("sendBtn").addEventListener("click", async () => {
-  if (!selected) return;
-  const last = Number(localStorage.getItem(cooldownKey()) || 0);
-  const wait = COOLDOWN_MS - (Date.now() - last);
-  if (wait > 0) {
-    $("status").className = "status err";
-    $("status").textContent = `انتظر ${Math.ceil(wait / 1000)} ثانية قبل نداء جديد`;
+async function callStaff(b, n, el) {
+  if (sending) return;
+  if (!reason) return say("اختر طلبك من فوق أولاً، وبعدها اضغط رقم طاولتك", "err");
+  const want = reason, key = [b, n, want];
+  if (Date.now() - (sentAt[key] || 0) < COOLDOWN_MS) return showDone(`طلب طاولة ${n} (${REASONS[want]}) وصل قبل قليل`);
+  sending = true;
+  $("tables").setAttribute("aria-busy", "true");
+  el.classList.add("busy");
+  say(`جاري إرسال طلب طاولة ${n}…`);
+  let error;
+  try { ({ error } = await api("create_table_call", { p_branch: b, p_table: n, p_reason: want })); }
+  catch (e) { error = e; }
+  sending = false;
+  $("tables").removeAttribute("aria-busy");
+  el.classList.remove("busy");
+  const recent = error && String(error.message || error).includes("recently");
+  if (error && !recent) return say("ما وصل الطلب. تأكد من الإنترنت واضغط الرقم مرة ثانية.", "err");
+  sentAt[key] = Date.now();
+  el.classList.add("sent");
+  setTimeout(() => { el.classList.remove("sent"); }, COOLDOWN_MS);
+  say("");
+  showDone(recent ? `طلب طاولة ${n} (${REASONS[want]}) وصل قبل قليل` : `تم إرسال طلب طاولة ${n} (${REASONS[want]})`);
+}
+
+async function loadBranches() {
+  let data, error;
+  try { ({ data, error } = await api("get_call_branches")); } catch (e) { error = e; }
+  if (error || !data || !data.length) {
+    say("تعذر تحميل الطاولات. حدّث الصفحة أو اطلب من الموظف المساعدة.", "err");
     return;
   }
-  $("sendBtn").disabled = true;
-  $("status").className = "status";
-  $("status").textContent = "جاري الإرسال…";
-  try {
-    const { error } = await sb.rpc("create_service_call", { p_token: token, p_reason: selected });
-    if (error) throw error;
-    localStorage.setItem(cooldownKey(), String(Date.now()));
-    show("doneCard");
-    setTimeout(() => { show("formCard"); $("sendBtn").disabled = true; selected = null;
-      document.querySelectorAll(".reason").forEach(b => b.setAttribute("aria-pressed", "false"));
-      $("status").textContent = ""; }, 4000);
-  } catch (e) {
-    const msg = String(e.message || e);
-    $("status").className = "status err";
-    $("status").textContent = msg.includes("recently")
-      ? "تم إرسال نداء قبل قليل، الموظف في الطريق"
-      : "تعذر الإرسال، حاول مرة أخرى";
-    $("sendBtn").disabled = false;
+  let code = params.get("b");
+  if (params.get("t")) {
+    try {
+      const r = await api("get_table_by_token", { p_token: params.get("t") });
+      if (r.data && r.data.length) { code = r.data[0].branch_code; myTable = r.data[0].table_no; }
+    } catch (_) {}
   }
+  const b = data.find(x => x.code === code);
+  if (b) return setBranch(b);
+  // الرابط بدون فرع: يختار الزبون فرعه مرة وحدة
+  $("pick").hidden = true;
+  document.querySelector("#home .sub").textContent = "اختر الفرع";
+  $("branches").replaceChildren(...data.map(x => {
+    const el = document.createElement("button");
+    el.type = "button"; el.className = "tile"; el.textContent = x.name;
+    el.addEventListener("click", () => setBranch(x));
+    return el;
+  }));
+  $("branches").hidden = false;
+  if (location.hash === "#car") afterBranch = "#car";
+  if (["#call", "#order", "#car"].includes(location.hash)) location.hash = "#home";
+}
+
+// الزبون واصل بسيارته لاستلام طلب الهاتف
+let carSentAt = 0;
+function sayCar(text, cls = "") { $("carStatus").textContent = text; $("carStatus").className = "status " + cls; }
+function resetCar() {
+  const waiting = Date.now() - carSentAt < COOLDOWN_MS;
+  $("carForm").hidden = waiting; $("carDone").hidden = !waiting;
+  $("carTitle").textContent = waiting ? "عرفنا إنك وصلت" : "وصلت بالسيارة";
+  sayCar("");
+}
+try { $("contact").value = localStorage.getItem("car_contact") || ""; $("carDesc").value = localStorage.getItem("car_desc") || ""; } catch (_) {}
+["contact", "carDesc"].forEach(k => $(k).addEventListener("input", () => { $(k).removeAttribute("aria-invalid"); sayCar(""); }));
+$("carForm").addEventListener("submit", async (ev) => {
+  ev.preventDefault();
+  if (sending) return;
+  if (!branch) return sayCar("لحظة، جاري تحميل بيانات الفرع. اضغط مرة ثانية.", "err");
+  const contact = $("contact").value.trim(), car = $("carDesc").value.trim();
+  for (const [k, v, m] of [["contact", contact, "اكتب اسمك أو رقم هاتفك حتى نعرف طلبك"], ["carDesc", car, "اكتب نوع سيارتك ولونها أو رقمها حتى نوصل لك"]]) {
+    if (v.length < 2) { $(k).setAttribute("aria-invalid", "true"); $(k).focus(); return sayCar(m, "err"); }
+  }
+  sending = true; $("carSend").setAttribute("aria-busy", "true"); sayCar("جاري الإرسال…");
+  let error;
+  try { ({ error } = await api("create_car_call", { p_branch: branch.code, p_contact: contact, p_car: car })); }
+  catch (e) { error = e; }
+  sending = false; $("carSend").removeAttribute("aria-busy");
+  const msg = error ? String(error.message || error) : "";
+  if (error && !msg.includes("recently")) return sayCar("ما وصل النداء. تأكد من الإنترنت واضغط مرة ثانية.", "err");
+  try { localStorage.setItem("car_contact", contact); localStorage.setItem("car_desc", car); } catch (_) {}
+  carSentAt = Date.now();
+  $("carDoneText").textContent = `وصل نداؤك للموظف (${car})`;
+  resetCar();
+  setTimeout(() => { if (!$("car").hidden) resetCar(); }, COOLDOWN_MS + 100);
 });
 
-loadTable();
+// التنقل بين الشاشات، وزر الرجوع في الجوال يشتغل
+function route() {
+  const id = ["call", "menu", "order", "car"].includes(location.hash.slice(1)) ? location.hash.slice(1) : "home";
+  if (id === "call") resetCall();
+  if (id === "order") resetOrder();
+  if (id === "car") resetCar();
+  ["home", "call", "menu", "order", "car"].forEach(x => { $(x).hidden = x !== id; });
+  scrollTo({ top: 0, behavior: "instant" });
+}
+addEventListener("hashchange", route);
+document.querySelectorAll("[data-reason]").forEach(b => b.addEventListener("click", () => pickReason(b.dataset.reason)));
+
+// الطلب من المنيو
+const SIZES = ["صغير", "وسط", "كبير"];
+const MAX_QTY = 20;
+let cart = new Map();   // "الاسم|الحجم" ← { name, size, qty }
+try { cart = new Map(JSON.parse(sessionStorage.getItem("cart") || "[]")); } catch (_) {}
+const redraws = [];
+
+function setQty(name, size, qty) {
+  const k = name + "|" + size;
+  if (qty <= 0) cart.delete(k); else cart.set(k, { name, size, qty: Math.min(qty, MAX_QTY) });
+  try { sessionStorage.setItem("cart", JSON.stringify([...cart])); } catch (_) {}
+  refreshCart();
+}
+function getQty(name, size) { return (cart.get(name + "|" + size) || { qty: 0 }).qty; }
+
+function stepper(name, size) {
+  const q = getQty(name, size), box = document.createElement("div"); box.className = "qty";
+  const btn = (t, label, v) => { const x = document.createElement("button"); x.type = "button"; x.textContent = t; x.setAttribute("aria-label", `${label} ${name} ${size}`); x.addEventListener("click", () => setQty(name, size, v)); return x; };
+  const s = document.createElement("span"); s.textContent = q;
+  box.append(btn("+", "زيادة", q + 1), s, btn("−", "إنقاص", q - 1));
+  return box;
+}
+
+function dishControls(d) {
+  let size = d.sizes ? SIZES[0] : "";
+  const out = [];
+  if (d.sizes) {
+    const g = document.createElement("div"); g.className = "sizes"; g.setAttribute("role", "group"); g.setAttribute("aria-label", `حجم ${d.name}`);
+    SIZES.forEach(z => {
+      const x = document.createElement("button"); x.type = "button"; x.textContent = z; x.setAttribute("aria-pressed", z === size);
+      x.addEventListener("click", () => { size = z; [...g.children].forEach(c => c.setAttribute("aria-pressed", c === x)); draw(); });
+      g.append(x);
+    });
+    out.push(g);
+  }
+  let cur = document.createElement("div");
+  function draw() {
+    let next;
+    if (getQty(d.name, size)) next = stepper(d.name, size);
+    else { next = document.createElement("button"); next.type = "button"; next.className = "add"; next.textContent = "أضف للطلب"; next.setAttribute("aria-label", `أضف ${d.name} ${size} للطلب`); next.addEventListener("click", () => setQty(d.name, size, 1)); }
+    cur.replaceWith(next); cur = next;
+  }
+  out.push(cur); redraws.push(draw);
+  return out;
+}
+
+function refreshCart() {
+  redraws.forEach(f => f());
+  const total = [...cart.values()].reduce((a, x) => a + x.qty, 0);
+  $("cartbar").hidden = !total;
+  $("cartCount").textContent = `العدد: ${total}`;
+  $("lines").replaceChildren(...[...cart.values()].map(x => {
+    const li = document.createElement("li"), t = document.createElement("span");
+    t.textContent = x.size ? `${x.name} (${x.size})` : x.name;
+    li.append(t, stepper(x.name, x.size));
+    return li;
+  }));
+  if ($("orderDone").hidden) { $("orderForm").hidden = !total; $("orderEmpty").hidden = !!total; }
+}
+
+function sayOrder(text, cls = "") { $("orderStatus").textContent = text; $("orderStatus").className = "status " + cls; }
+
+async function sendOrder(b, n, el) {
+  if (sending || !cart.size) return;
+  sending = true;
+  el.classList.add("busy");
+  sayOrder(`جاري إرسال طلب طاولة ${n}…`);
+  let error;
+  try { ({ error } = await api("create_table_order", { p_branch: b, p_table: n, p_items: [...cart.values()], p_note: $("note").value.trim() })); }
+  catch (e) { error = e; }
+  sending = false;
+  el.classList.remove("busy");
+  if (error) return sayOrder(String(error.message || error).includes("recently")
+    ? "وصل طلب من هذي الطاولة قبل لحظات. انتظر نص دقيقة وأرسل مرة ثانية."
+    : "ما وصل الطلب. تأكد من الإنترنت واضغط رقم طاولتك مرة ثانية.", "err");
+  sayOrder("");
+  $("orderDoneText").textContent = `تم إرسال طلب طاولة ${n}`;
+  $("orderTitle").textContent = "وصل طلبك";
+  $("orderForm").hidden = true; $("orderDone").hidden = false;
+  $("note").value = "";
+  cart.clear();
+  try { sessionStorage.removeItem("cart"); } catch (_) {}
+  refreshCart();
+  scrollTo({ top: 0, behavior: "instant" });
+}
+function resetOrder() { $("orderDone").hidden = true; $("orderTitle").textContent = "طلبك"; sayOrder(""); refreshCart(); }
+
+function drawMenu() {
+  MENU.forEach((g, i) => {
+    const chip = document.createElement("button");
+    chip.type = "button"; chip.textContent = g.name; chip.setAttribute("aria-pressed", i === 0);
+    const sec = document.createElement("div"); sec.className = "grp";
+    const h = document.createElement("h3"); h.textContent = g.name;
+    const grid = document.createElement("div"); grid.className = "grid";
+    g.items.forEach(d => {
+      const a = document.createElement("article"); a.className = "dish";
+      const im = document.createElement("img"); im.loading = "lazy"; im.decoding = "async"; im.alt = ""; im.width = im.height = 360; im.src = d.img;
+      const n = document.createElement("b"); n.textContent = d.name;
+      const p = document.createElement("p"); p.textContent = d.desc;
+      a.append(im, n, p, ...dishControls(d)); grid.append(a);
+    });
+    sec.append(h, grid); $("dishes").append(sec); $("cats").append(chip);
+    chip.addEventListener("click", () => sec.scrollIntoView());
+  });
+}
+
+let lastCat = 0;
+function onScroll() {
+  if ($("menu").hidden) return;
+  let cur = 0;
+  [...$("dishes").children].forEach((s, i) => { if (s.getBoundingClientRect().top < 170) cur = i; });
+  if (scrollY + innerHeight >= document.documentElement.scrollHeight - 4) cur = $("dishes").children.length - 1;
+  if (cur === lastCat) return;
+  lastCat = cur;
+  [...$("cats").children].forEach((c, i) => {
+    c.setAttribute("aria-pressed", i === cur);
+    if (i === cur) { const r = c.getBoundingClientRect(), w = $("cats").getBoundingClientRect(); $("cats").scrollLeft += (r.left + r.width / 2) - (w.left + w.width / 2); }
+  });
+}
+addEventListener("scroll", onScroll, { passive: true });
+
+drawMenu();
+refreshCart();
+route();
+loadBranches();
 </script>
 </body>
 </html>
