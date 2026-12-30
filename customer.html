@@ -44,9 +44,11 @@
   #carForm input[aria-invalid="true"] { border-color:var(--red); }
   .send { width:100%; min-height:56px; border:0; border-radius:14px; background:var(--blue); color:#fff; font-size:18px; font-weight:600; cursor:pointer; }
   .send[aria-busy="true"] { opacity:.6; }
-  /* الصفحة الأولى: صورة الأطباق */
-  #home { max-width:none; margin:0 -16px; padding:24px 16px calc(16px + env(safe-area-inset-bottom)); justify-content:flex-end; background:url(img/bg-food.webp) center/cover #2b1a0e; }
-  .panel { width:100%; max-width:420px; margin:0 auto; padding:22px 14px 14px; border-radius:26px; background:#fdf6ea; color:#2b1a0e; }
+  /* الصفحة الأولى: صورة الأطباق كاملة فوق، والأزرار تحتها */
+  #home { max-width:none; margin:0 -16px; padding:0 0 env(safe-area-inset-bottom); justify-content:flex-start; background:#fdf6ea; }
+  .hero { display:block; width:100%; height:auto; aspect-ratio:3/2; object-fit:cover; flex:none; }
+  @media (min-width:600px) { .hero { aspect-ratio:auto; height:44dvh; } }
+  .panel { width:100%; max-width:448px; margin:auto; padding:22px 16px 16px; color:#2b1a0e; }
   .logo { display:block; width:170px; height:auto; margin:0 auto 8px; }
   #home .sub { margin:0 0 18px; font-size:16px; color:#5a3a20; }
   #home .tiles { gap:10px; }
@@ -54,6 +56,7 @@
   #home .tile small { display:block; color:#6b5140; }
   #home #pick .tile { min-height:104px; } #home #pick .ic { font-size:30px; }
   #home #pick .wide { flex-direction:row; gap:14px; min-height:76px; text-align:start; }
+  @media (max-height:640px) { #home .logo { width:120px; } #home .panel { padding-top:12px; } #home .sub { margin-bottom:10px; } #home #pick .tile { min-height:84px; } #home #pick .wide { min-height:64px; } }
   #branches .tile { min-height:58px; }
   .link { align-self:center; margin-top:14px; min-height:44px; padding:8px 20px; color:var(--blue); font-size:17px; text-decoration:none; }
   .bell { width:96px; height:96px; border-radius:50%; margin:8px auto 18px; background:#e8f2ff; display:flex; align-items:center; justify-content:center; font-size:40px; animation:ring 1.2s ease-in-out infinite; }
@@ -112,6 +115,7 @@
 <div class="wrap">
   <main>
     <section class="screen" id="home">
+      <img class="hero" src="img/bg-full.webp" width="1200" height="800" alt="أطباق فريج بن عاقول" fetchpriority="high">
       <div class="panel">
       <h1><img class="logo" src="img/logo.png" width="360" height="228" alt="فريج بن عاقول"></h1>
       <p class="sub" data-branch></p>
